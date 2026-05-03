@@ -6,17 +6,26 @@ using System.Threading.Tasks;
 
 public class WeatherResponse
 {
-    [JsonPropertyName("temperature")]
+    [JsonPropertyName("temperature_2m")]
     public double Temperature { get; set; }
 
-    [JsonPropertyName("windspeed")]
+    [JsonPropertyName("apparent_temperature")]
+    public double FeelsLike { get; set; }
+
+    [JsonPropertyName("relative_humidity_2m")]
+    public double Humidity { get; set; }
+
+    [JsonPropertyName("wind_speed_10m")]
     public double WindSpeed { get; set; }
+    
+    [JsonPropertyName("weather_code")]
+    public double WeatherCode { get; set; }
 }
 
 public class WeatherWrapper
 {
-    [JsonPropertyName("current_weather")]
-    public WeatherResponse CurrentWeather { get; set; }
+    [JsonPropertyName("current")]
+    public WeatherResponse Current { get; set; }
 }
 
 class Program
@@ -25,36 +34,66 @@ class Program
 
     static async Task Main()
     {
-        Console.WriteLine("====== Weather Lookup App ======");
+        Console.WriteLine("GLOBAL WEATHER OBSERVER");
 
         while (true)
         {
-            Console.WriteLine("Enter city name (or 'exit' to quit):");
+            Console.Write("\nEnter City Name (or 'exit'): ");
             string city = Console.ReadLine();
 
             if (city.ToLower() == "exit")
                 break;
 
-            Console.WriteLine("Enter latitude:");
-            string lat = Console.ReadLine();
-
-            Console.WriteLine("Enter longitude:");
-            string lon = Console.ReadLine();
+            Console.Write("Enter Latitude and Longitude (e.g., 40.71 -74.01): ");
+            string latlon = Console.ReadLine();
+            string[] parts = latlon.Split(' ');
+            string lat = parts[0];
+            string lon = parts[1];
 
             try
             {
-                string url = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current_weather=true";
+                string url = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code";
 
                 string json = await Client.GetStringAsync(url);
 
                 WeatherWrapper wrapper = JsonSerializer.Deserialize<WeatherWrapper>(json);
 
                 //conversions: c-> f, kmh -> mph
+
+                double tempF = (wrapper.Current.Temperature * 1.8) + 32;
+                double feelsLikeF = (wrapper.Current.FeelsLike * 1.8) + 32;
+                double windMph = wrapper.Current.WindSpeed * 0.621371;
+
                 // if else if: weather_code -> condition
+                string condition;
+                if (wrapper.Current.WeatherCode == 0)
+                {
+                    condition = "Clear sky";
+                }
+                else if (wrapper.Current.WeatherCode >= 1 && wrapper.Current.WeatherCode <= 3)
+                {
+                    condition = "Partly Cloudy";
+                }
+                else if (wrapper.Current.WeatherCode >= 61 && wrapper.Current.WeatherCode <= 65)
+                {
+                    condition = "Rainy";
+                }
+                else if (wrapper.Current.WeatherCode >= 71 && wrapper.Current.WeatherCode <= 75)
+                {
+                    condition = "Snowy";
 
-
-                Console.WriteLine($"\nCurrent tempurature in {city}: {wrapper.CurrentWeather.Temperature}°C");
-                Console.WriteLine($"Wind speed: {wrapper.CurrentWeather.WindSpeed} km/h\n");
+                }
+                else
+                {
+                    condition = "Cloudy";
+                }
+                Console.WriteLine($"--- Report for {city.ToUpper()} ---");
+                Console.WriteLine($"Condition:   {condition}");
+                Console.WriteLine($"Actual Temp: {wrapper.Current.Temperature} °C / {tempF:F1} °F");
+                Console.WriteLine($"Feels Like:  {wrapper.Current.FeelsLike} °C / {feelsLikeF:F1} °F");
+                Console.WriteLine($"Humidity:    {wrapper.Current.Humidity}%");
+                Console.WriteLine($"Wind speed:  {wrapper.Current.WindSpeed} km/h / {windMph:F1} mph");
+                Console.WriteLine("-------------------------------");
                 // ....more
             }
 
